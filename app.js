@@ -143,22 +143,35 @@ function renderProjects() {
   projectsArea.innerHTML="";
   if(!state.activeChainId){ projectsArea.innerHTML=`<div class="no-chain-state"><div class="empty-icon"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></div><p>Ajoutez une chaîne pour commencer à organiser vos projets.</p><button class="btn-primary" onclick="openModalChain()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Ajouter une chaîne</button></div>`; return; }
   const projects=getFilteredProjects();
-  const videos=projects.filter(p=>p.type!=="short"), shorts=projects.filter(p=>p.type==="short");
-  const cols=document.createElement("div"); cols.className="projects-columns";
+  const videos=projects.filter(p=>!p.type||p.type==="video");
+  const shorts=projects.filter(p=>p.type==="short");
+  const lives=projects.filter(p=>p.type==="live");
 
-  // Vidéos col
+  // 3 colonnes sur la même ligne: Vidéos | Shorts | Lives
+  const row=document.createElement("div"); row.className="projects-three-cols";
+
+  // Vidéos
   const colV=document.createElement("div");
   const titleV=document.createElement("div"); titleV.className="projects-col-title"; titleV.textContent="Vidéos"; colV.appendChild(titleV);
-  if(!videos.length){ const e=document.createElement("div"); e.className="projects-col-empty"; e.textContent="Aucune vidéo pour cette chaîne."; colV.appendChild(e); }
-  else { const grid=document.createElement("div"); grid.className="video-cards-grid"; videos.forEach(p=>grid.appendChild(createVideoCard(p))); colV.appendChild(grid); }
+  if(!videos.length){ const e=document.createElement("div"); e.className="projects-col-empty"; e.textContent="Aucune vidéo."; colV.appendChild(e); }
+  else { const grid=document.createElement("div"); grid.className="col-cards-grid"; videos.forEach(p=>grid.appendChild(createVideoCard(p))); colV.appendChild(grid); }
 
-  // Shorts col
+  // Shorts
   const colS=document.createElement("div");
   const titleS=document.createElement("div"); titleS.className="projects-col-title"; titleS.textContent="Shorts"; colS.appendChild(titleS);
-  if(!shorts.length){ const e=document.createElement("div"); e.className="projects-col-empty"; e.textContent="Aucun Short pour cette chaîne."; colS.appendChild(e); }
+  if(!shorts.length){ const e=document.createElement("div"); e.className="projects-col-empty"; e.textContent="Aucun Short."; colS.appendChild(e); }
   else { const grid=document.createElement("div"); grid.className="short-cards-grid"; shorts.forEach(p=>grid.appendChild(createShortCard(p))); colS.appendChild(grid); }
 
-  cols.appendChild(colV); cols.appendChild(colS); projectsArea.appendChild(cols);
+  // Lives
+  const colL=document.createElement("div");
+  const titleL=document.createElement("div"); titleL.className="projects-col-title";
+  titleL.innerHTML='<span class="live-dot"></span>Lives';
+  colL.appendChild(titleL);
+  if(!lives.length){ const e=document.createElement("div"); e.className="projects-col-empty"; e.textContent="Aucun Live."; colL.appendChild(e); }
+  else { const grid=document.createElement("div"); grid.className="col-cards-grid"; lives.forEach(p=>grid.appendChild(createLiveCard(p))); colL.appendChild(grid); }
+
+  row.appendChild(colV); row.appendChild(colS); row.appendChild(colL);
+  projectsArea.appendChild(row);
 }
 
 function getThumb1(project) { return (project.thumbs && project.thumbs[0]) || project.thumb || ""; }
@@ -183,6 +196,18 @@ function createShortCard(project) {
   const thumb=getThumb1(project);
   card.innerHTML=`<div class="short-thumb">${thumb?`<img src="${escHtml(thumb)}" alt="" loading="lazy"/>`:`<div class="short-thumb-placeholder"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>`}<button class="short-options-btn" title="Options">⋮</button></div><div class="short-body"><div class="short-title">${escHtml(project.title)}</div><div class="short-footer">${status?`<span class="status-badge" style="${bs}"><span class="status-dot" style="background:${status.color}"></span>${escHtml(status.name)}</span>`:""}<span class="card-date">${date}</span></div></div>`;
   card.querySelector(".short-options-btn").addEventListener("click",e=>{ e.stopPropagation(); showContextMenu(e.clientX,e.clientY,"project",project.id); });
+  card.addEventListener("click",()=>showCreateView(project.id));
+  return card;
+}
+
+function createLiveCard(project) {
+  const card=document.createElement("div"); card.className="project-card project-card-live";
+  const status=getStatusById(project.statusId);
+  const date=new Date(project.createdAt).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"});
+  const bs=status?'background:'+hexToRgba(status.color,.15)+';color:'+status.color+';border-color:'+hexToRgba(status.color,.3):'';
+  const thumb=getThumb1(project);
+  card.innerHTML='<div class="card-thumb">'+(thumb?'<img src="'+escHtml(thumb)+'" alt="" loading="lazy"/>':'<div class="card-thumb-placeholder live-thumb-placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg></div>')+'<span class="live-badge">LIVE</span><button class="card-options-btn" title="Options">⋮</button></div><div class="card-body"><div class="card-title">'+escHtml(project.title)+'</div>'+(project.desc?'<div class="card-desc">'+escHtml(project.desc)+'</div>':'')+'<div class="card-footer">'+(status?'<span class="status-badge" style="'+bs+'"><span class="status-dot" style="background:'+status.color+'"></span>'+escHtml(status.name)+'</span>':'<span></span>')+'<span class="card-date">'+date+'</span></div></div>';
+  card.querySelector(".card-options-btn").addEventListener("click",e=>{ e.stopPropagation(); showContextMenu(e.clientX,e.clientY,"project",project.id); });
   card.addEventListener("click",()=>showCreateView(project.id));
   return card;
 }
